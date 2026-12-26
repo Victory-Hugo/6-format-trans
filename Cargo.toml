@@ -1,0 +1,31 @@
+[package]
+name = "FormatTrans"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.91"
+publish = false
+description = "Convert VCF, BCF and FASTA to FASTA, RDF, Arlequin and PopART formats"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+crossbeam-channel = "0.5"
+csv = "1.4"
+tempfile = "3"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+libdeflater = "1"
+memchr = "2"
+noodles-bcf = "0.97"
+noodles-vcf = "0.99"
+rayon = "1"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["termios", "thread"] }
+signal-hook = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
