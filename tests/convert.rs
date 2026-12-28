@@ -70,7 +70,7 @@ fn command_name() {
     };
     let help = output("--help");
     assert!(help.starts_with("🧬FormatTrans "));
-    assert!(help.contains("Usage: 🧬FormatTrans "));
+    assert!(help.contains("用法: 🧬FormatTrans "));
     assert!(help.contains("🧬FormatTrans -i in.bcf"));
     assert_eq!(
         output("--version").trim(),
@@ -94,7 +94,7 @@ fn format_matrix() {
         let args = match mode {
             "plink" => vec![],
             "vcf" => vec!["--mode", "vcf", "--snps-only"],
-            _ => vec!["--mode", "mtdna", "-r", "data/rcrs.fasta"],
+            _ => vec!["--mode", "mtdna"],
         };
         let expected = convert(vcf, &temp.0.join("baseline.fasta"), &args);
         match mode {
@@ -118,6 +118,15 @@ fn format_matrix() {
 }
 
 #[test]
+fn embedded_rcrs_matches_the_reference_file() {
+    let temp = Scratch::new("rcrs");
+    let input = Path::new("tests/fixtures/mixed.vcf");
+    let run = |args: &[&str]| convert(input, &temp.0.join("out.fasta"), args);
+    let embedded = run(&["--mode", "mtdna"]);
+    assert_eq!(embedded, run(&["--mode", "mtdna", "-r", "data/rcrs.fasta"]));
+}
+
+#[test]
 fn mtdna_reordering_and_mask() {
     let temp = Scratch::new("subset");
     let list = temp.0.join("ids.txt");
@@ -128,8 +137,6 @@ fn mtdna_reordering_and_mask() {
         &[
             "--mode",
             "mtdna",
-            "-r",
-            "data/rcrs.fasta",
             "-S",
             list.to_str().unwrap(),
             "--extra-mask",
@@ -155,7 +162,14 @@ fn invalid_inputs_do_not_report_success() {
     let out = temp.0.join("out.fasta.gz");
     for args in [
         vec!["-i", truncated.to_str().unwrap()],
-        vec!["-i", "tests/fixtures/mixed.vcf", "--mode", "mtdna"],
+        vec![
+            "-i",
+            "tests/fixtures/mixed.vcf",
+            "--mode",
+            "mtdna",
+            "-r",
+            "tests/fixtures/mixed.vcf",
+        ],
         vec![
             "-i",
             "tests/fixtures/mixed.vcf",
@@ -387,8 +401,6 @@ fn run_every_help_example() {
     for name in ["info.csv", "groups.tsv", "groups.csv"] {
         fs::copy(Path::new("tests/fixtures").join(name), dir.join(name)).unwrap();
     }
-    fs::create_dir(dir.join("data")).unwrap();
-    fs::copy("data/rcrs.fasta", dir.join("data/rcrs.fasta")).unwrap();
     fs::write(dir.join("samples.txt"), "s3\ns1\n").unwrap();
     let aligned = b">s1\nGGCN\n>s2\nANTA\n>s3\nNNNA\n";
     fs::write(dir.join("in.fasta"), aligned).unwrap();
@@ -421,7 +433,7 @@ fn run_every_help_example() {
         );
         count += 1;
     }
-    assert!(count >= 15);
+    assert_eq!(count, 16);
 }
 
 #[test]

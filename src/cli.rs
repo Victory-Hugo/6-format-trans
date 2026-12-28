@@ -1,7 +1,7 @@
-use crate::ui::{self, text};
+use crate::ui;
 use crate::APP_NAME;
 use anyhow::{ensure, Context, Result};
-use clap::{Parser, ValueEnum};
+use clap::{ArgAction, Parser, ValueEnum};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -42,91 +42,146 @@ pub enum CompatArg {
 #[command(
     name = APP_NAME, bin_name = APP_NAME,
     version, styles = ui::styles(), color = ui::color_choice(), arg_required_else_help = true,
-    about = ui::heading(APP_NAME, env!("CARGO_PKG_VERSION"),
-        "VCF, BCF & FASTA converter / 遗传数据格式转换"),
+    disable_help_flag = true, disable_version_flag = true, next_help_heading = "选项",
+    about = ui::heading(APP_NAME, env!("CARGO_PKG_VERSION"), "VCF、BCF 和 FASTA 遗传数据格式转换"),
+    override_usage = ui::usage(APP_NAME), help_template = ui::help_template(),
     after_help = ui::examples(APP_NAME, &[
-        ("PLINK / 默认兼容模式", &[
+        ("PLINK：默认兼容模式", &[
             "-i in.vcf -o out.fasta",
             "-i in.vcf.gz -o out.fasta.gz -t 24",
             "-i in.bcf -o out.fasta --mode plink --keep-zero",
         ]),
-        ("VCF - IUPAC / 杂合 SNP 使用简并碱基", &[
+        ("VCF：杂合 SNP 使用简并碱基", &[
             "-i in.vcf.gz -o snps.fasta --mode vcf --snps-only",
             "-i in.bcf -o snps.fasta.gz --mode vcf --snps-only -t 16",
         ]),
-        ("mtDNA - rCRS / 线粒体全序列重建", &[
-            "-i mt.vcf.gz -o mt.fasta.gz --mode mtdna -r data/rcrs.fasta",
-            "-i mt.bcf -o mt.fasta --mode mtdna -r data/rcrs.fasta -S samples.txt",
+        ("mtDNA：线粒体全序列重建，内置 rCRS，默认每个样本输出 16554 个碱基", &[
+            "-i mt.vcf.gz -o mt.fasta.gz --mode mtdna",
+            "-i mt.bcf -o mt.fasta --mode mtdna -S samples.txt",
+            "-i mt.vcf.gz -o mt.fasta --mode mtdna --extra-mask 3106 3108",
         ]),
-        ("Microarray - heterozygotes to N / 芯片 VCF，杂合写为 N", &[
+        ("芯片：杂合写为 N", &[
             "-i chip.vcf.gz -o chip.fasta --mode microarray",
             "-i chip.bcf -o chip.fasta.gz --mode microarray --snps-only",
         ]),
-        ("Network - RDF + mapping CSV / 位点与样本改名对照表", &[
+        ("Network：生成 RDF 和样本改名对照表", &[
             "-i mt.vcf.gz -o network.rdf --mode rdf --metadata info.csv",
             "-i mt.bcf -o network.rdf --mode rdf --metadata info.csv --snps-only --mapping-out names.csv",
         ]),
-        ("Arlequin - ARP / 按群体分组", &[
+        ("Arlequin：按群体分组生成 ARP", &[
             "-i aligned.fasta -o population.arp --mode arp --groups groups.tsv",
         ]),
-        ("PopART - NEXUS + FASTA / 地区性状矩阵及改名序列", &[
+        ("PopART：生成 NEXUS 地区性状矩阵和改名序列", &[
             "-i aligned.fasta.gz -o network.nex --mode nex --metadata groups.csv",
             "-i aligned.fasta -o network.nex --mode nex --metadata groups.csv --fasta-out renamed.fasta",
         ]),
-        ("mtPhyl - gi| prefix / 添加序列标题前缀", &[
+        ("mtPhyl：为序列标题添加 gi| 前缀", &[
             "-i in.fasta -o mtPhyl.fasta --mode mtphyl",
         ]),
     ])
 )]
 pub struct Cli {
-    #[arg(short, long, short_alias = 'v', alias = "vcf", value_name = "FILE",
-        help = text("VCF, BCF or FASTA (gzip supported) / 支持 gzip 压缩"))]
+    #[arg(
+        short,
+        long,
+        short_alias = 'v',
+        alias = "vcf",
+        value_name = "FILE",
+        help = "输入 VCF、BCF 或 FASTA，支持 gzip 压缩"
+    )]
     pub input: PathBuf,
-    #[arg(short, long, value_name = "FILE",
-        help = text("FASTA, RDF, ARP or NEX (.gz) / 按 .gz 后缀压缩"))]
+    #[arg(
+        short,
+        long,
+        value_name = "FILE",
+        help = "输出 FASTA、RDF、ARP 或 NEX，文件名以 .gz 结尾时自动压缩"
+    )]
     pub output: PathBuf,
     #[arg(long, value_enum, default_value_t = Mode::Plink, ignore_case = true,
-        hide_possible_values = true, help = text("plink | vcf | mtdna | microarray | rdf | arp | nex | mtphyl / 转换模式"))]
+        hide_possible_values = true, hide_default_value = true,
+        help = "转换模式：plink（默认）| vcf | mtdna | microarray | rdf | arp | nex | mtphyl")]
     pub mode: Mode,
-    #[arg(short, long, default_value_t = 0, hide_default_value = true, value_name = "N",
-        help = text("Threads (0 = auto) / 线程数，默认自动"))]
+    #[arg(
+        short,
+        long,
+        default_value_t = 0,
+        hide_default_value = true,
+        value_name = "N",
+        help = "线程数，默认 0 表示自动"
+    )]
     pub threads: usize,
-    #[arg(short, long, help = text("Show errors only / 静默运行，仅显示错误"))]
+    #[arg(short, long, help = "静默运行，仅显示错误")]
     pub quiet: bool,
+    #[arg(short = 'h', long = "help", action = ArgAction::Help, help = "显示帮助")]
+    _help: Option<bool>,
+    #[arg(short = 'V', long = "version", action = ArgAction::Version, help = "显示版本")]
+    _version: Option<bool>,
 
-    #[arg(long, help_heading = "PLINK / VCF / Microarray / RDF", help = text("Keep SNPs only / 仅保留 SNP 位点"))]
+    #[arg(
+        long,
+        help_heading = "PLINK / VCF / 芯片 / RDF",
+        help = "仅保留 SNP 位点"
+    )]
     pub snps_only: bool,
-    #[arg(long, help_heading = "PLINK", help = text("PLINK only, keep 0 / 保留缺失编码 0"))]
+    #[arg(long, help_heading = "PLINK", help = "保留缺失编码 0")]
     pub keep_zero: bool,
-    #[arg(long, value_enum, hide_possible_values = true, value_name = "VERSION",
-        help_heading = "PLINK", help = text("PLINK b8 (default) or latest / 兼容版本"))]
+    #[arg(
+        long,
+        value_enum,
+        hide_possible_values = true,
+        value_name = "VERSION",
+        help_heading = "PLINK",
+        help = "PLINK 兼容版本：b8（默认）或 latest"
+    )]
     pub plink_compat: Option<CompatArg>,
 
-    #[arg(short = 'r', long = "ref", value_name = "FASTA", help_heading = "mtDNA",
-        help = text("Required rCRS reference / 16569 bp 参考序列"))]
+    #[arg(
+        short = 'r',
+        long = "ref",
+        value_name = "FASTA",
+        help_heading = "mtDNA",
+        help = "自定义 16569 bp 参考序列，默认使用内置 rCRS"
+    )]
     pub reference: Option<PathBuf>,
-    #[arg(short = 'S', long, value_name = "FILE", help_heading = "mtDNA",
-        help = text("Sample IDs in output order / 按名单筛选并排序"))]
+    #[arg(
+        short = 'S',
+        long,
+        value_name = "FILE",
+        help_heading = "mtDNA",
+        help = "样本名单，按名单筛选并排序"
+    )]
     pub samples: Option<PathBuf>,
     #[arg(long, num_args = 1.., value_delimiter = ' ', value_name = "POS", help_heading = "mtDNA",
-        help = text("Extra positions to mask / 额外屏蔽的位置"))]
+        help = "在默认 15 个位置之外额外屏蔽的 rCRS 位置")]
     pub extra_mask: Vec<u32>,
 
-    #[arg(long, value_name = "TSV", help_heading = "Arlequin / Network / PopART",
-        help = text("ARP: SampleID<TAB>Group (no header) / 两列，无表头"))]
+    #[arg(
+        long,
+        value_name = "TSV",
+        help_heading = "Arlequin / Network / PopART",
+        help = "ARP：样本 ID 和群体名两列，制表符分隔，无表头"
+    )]
     pub groups: Option<PathBuf>,
     #[arg(
         long,
         value_name = "CSV",
         help_heading = "Arlequin / Network / PopART",
-        help = format!("{}\n{}", text("RDF: Object_ID,Re_Population_Province,Haplogrouper (header required) / 必须有表头"), text("NEX: SampleID,Region,Haplogroup (header optional) / 可省略表头"))
+        help = "RDF：Object_ID,Re_Population_Province,Haplogrouper，必须有表头\nNEX：SampleID,Region,Haplogroup，可省略表头"
     )]
     pub metadata: Option<PathBuf>,
-    #[arg(long, value_name = "CSV", help_heading = "Arlequin / Network / PopART",
-        help = text("RDF: <stem>.mapping.csv / 样本改名对照表"))]
+    #[arg(
+        long,
+        value_name = "CSV",
+        help_heading = "Arlequin / Network / PopART",
+        help = "RDF：样本改名对照表，默认 <主文件名>.mapping.csv"
+    )]
     pub mapping_out: Option<PathBuf>,
-    #[arg(long, value_name = "FASTA", help_heading = "Arlequin / Network / PopART",
-        help = text("NEX: <stem>.haplogroup.fasta / 带单倍群的序列"))]
+    #[arg(
+        long,
+        value_name = "FASTA",
+        help_heading = "Arlequin / Network / PopART",
+        help = "NEX：带单倍群的序列，默认 <主文件名>.haplogroup.fasta"
+    )]
     pub fasta_out: Option<PathBuf>,
 }
 

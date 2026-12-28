@@ -39,33 +39,37 @@ fn utf8() -> bool {
         .is_some_and(|s| s.to_ascii_lowercase().replace('-', "").contains("utf8"))
 }
 
-/// Use only English on terminals that cannot display Chinese translations.
-pub fn text(label: &'static str) -> &'static str {
-    if utf8() {
-        label
-    } else {
-        label.split(" / ").next().unwrap_or(label)
-    }
-}
-
-pub fn heading(tool: &str, version: &str, description: &'static str) -> String {
+pub fn heading(tool: &str, version: &str, description: &str) -> String {
     let styles = styles();
     let title = styles.get_header();
     let version_color = styles.get_placeholder();
+    format!("{title}{tool}{title:#} {version_color}v{version}{version_color:#}\n{description}")
+}
+
+pub fn usage(tool: &str) -> String {
+    let styles = styles();
+    let literal = styles.get_literal();
+    let value = styles.get_placeholder();
     format!(
-        "{title}{tool}{title:#} {version_color}v{version}{version_color:#}\n{}",
-        text(description)
+        "{literal}{tool}{literal:#} [选项] {literal}--input{literal:#} {value}<FILE>{value:#} {literal}--output{literal:#} {value}<FILE>{value:#}"
     )
 }
 
-pub fn examples(tool: &str, examples: &[(&'static str, &[&str])]) -> String {
+/// The clap default template with a Chinese usage heading.
+pub fn help_template() -> String {
+    let styles = styles();
+    let title = styles.get_usage();
+    format!("{{about-with-newline}}\n{title}用法:{title:#} {{usage}}\n\n{{all-args}}{{after-help}}")
+}
+
+pub fn examples(tool: &str, examples: &[(&str, &[&str])]) -> String {
     let styles = styles();
     let header = styles.get_header();
     let literal = styles.get_literal();
-    let mut result = format!("{header}{}{header:#}", text("Examples / 常用示例"));
+    let mut result = format!("{header}常用示例{header:#}");
     let group = styles.get_usage();
     for &(title, commands) in examples {
-        result.push_str(&format!("\n\n  {group}{}{group:#}", text(title)));
+        result.push_str(&format!("\n\n  {group}{title}{group:#}"));
         for args in commands {
             result.push_str(&format!("\n    {literal}{tool}{literal:#} {args}"));
         }

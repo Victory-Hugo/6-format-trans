@@ -25,7 +25,7 @@ cat output/demo.fasta
 
 ## 常用命令
 
-将示例文件名换成实际输入路径。`--help` 中按模式列出了 15 条命令。
+将示例文件名换成实际输入路径。`--help` 中按模式列出了 16 条命令。
 
 ```bash
 mkdir -p output
@@ -36,8 +36,8 @@ mkdir -p output
 # 从 BCF 生成普通 FASTA，默认使用 PLINK 兼容模式
 ./bin/🧬FormatTrans -i input.bcf -o output/variants.fasta
 
-# 根据 rCRS 生成 mtDNA 比对
-./bin/🧬FormatTrans -i mt.vcf -o output/alignment.fasta.gz --mode mtdna -r data/rcrs.fasta
+# 根据内置 rCRS 生成 mtDNA 比对，每个样本 16554 个碱基
+./bin/🧬FormatTrans -i mt.vcf -o output/alignment.fasta.gz --mode mtdna
 ```
 
 如果复制文件时丢失了执行权限，可运行 `chmod +x bin/🧬FormatTrans` 恢复。
@@ -48,7 +48,7 @@ mkdir -p output
 | --- | --- | --- |
 | [plink](docs/variants.md)（默认） | 按位点顺序拼接，兼容 PLINK 1.9 流程 | `--snps-only`、`--keep-zero`、`--plink-compat b8` 或 `latest` |
 | [vcf](docs/variants.md) | 按原始 GT 转换，杂合 SNP 使用 IUPAC 简并碱基 | `--snps-only` |
-| [mtdna](docs/mtdna.md) | 按 rCRS 坐标生成全长比对，默认删除 15 个屏蔽位置 | 必须指定 `-r`，可选 `-S` 和 `--extra-mask` |
+| [mtdna](docs/mtdna.md) | 按 rCRS 坐标生成全长比对，默认删除 15 个屏蔽位置 | rCRS 已内置，可选 `-S`、`--extra-mask` 和 `-r` |
 | microarray | 从芯片 VCF 或 BCF 按记录顺序拼接，杂合及缺失写为单个 N | `--snps-only` |
 | rdf | 按芯片规则生成 Network RDF 和样本改名对照表 | `--metadata` 必填，可用 `--mapping-out`、`--snps-only` |
 | arp | 从等长 FASTA 和群体分组生成 Arlequin 项目 | 必填 `--groups` |
@@ -109,7 +109,7 @@ s2,Chongqing,M7
 - `-i/--input` 根据模式读取变异文件或 FASTA，按内容识别压缩。FASTA 支持纯文本、gzip 和 BGZF。变异模式支持纯文本 VCF、普通 gzip 或 BGZF 压缩的 VCF，以及常用的 BGZF 压缩和未压缩 BCF 2.2。顺序读取整个文件，无需索引。
 - `-o/--output` 的格式由 `--mode` 决定。以 `.gz` 结尾时直接写入标准 gzip 流，例如 `out.fasta.gz` 或 `out.fa.gz`。其他文件名输出未压缩文本。
 - `-t/--threads` 设置并行处理线程数，默认自动选择。变异转换按样本顺序写出，每个文件使用单一 gzip 流。输出目录需事先存在。
-- `data/rcrs.fasta` 是 mtDNA 参考序列。`data/ID.txt` 是原项目的样本名单，只有显式指定 `-S data/ID.txt` 时才使用。名单中的样本必须存在于输入文件中。
+- `data/rcrs.fasta` 是 mtDNA 参考序列（NC_012920.1），编译时已内嵌到程序中，运行时无需指定。需要换用其他 16569 bp 参考序列时用 `-r`。`data/ID.txt` 是原项目的样本名单，只有显式指定 `-S data/ID.txt` 时才使用。名单中的样本必须存在于输入文件中。
 
 ## 进度与日志
 

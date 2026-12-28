@@ -8,15 +8,15 @@ mtDNA VCF 或 BCF → 比对 FASTA，每个样本一条 rCRS 全长序列（删�
 
 ```bash
 mkdir -p output
-./bin/🧬FormatTrans --mode mtdna -i in.vcf.gz -r data/rcrs.fasta -o output/alignment.fasta
-./bin/🧬FormatTrans --mode mtdna -i in.vcf.gz -r data/rcrs.fasta -o output/subset.fasta.gz \
+./bin/🧬FormatTrans --mode mtdna -i in.vcf.gz -o output/alignment.fasta
+./bin/🧬FormatTrans --mode mtdna -i in.vcf.gz -o output/subset.fasta.gz \
     -S data/ID.txt -t 24 --extra-mask 3106 3108
 ```
 
 | 参数 | 说明 |
 |---|---|
 | `-i/--input` | VCF、VCF.gz 或 BCF，自动识别 |
-| `-r/--ref` | rCRS FASTA，16569 bp |
+| `-r/--ref` | 可选，自定义 16569 bp 参考 FASTA。默认使用内置 rCRS（NC_012920.1） |
 | `-o/--output` | 输出 FASTA，文件名以 `.gz` 结尾时自动压缩 |
 | `-S/--samples` | 样本名单（空白分隔），按名单顺序输出；不给则输出 VCF 全部样本 |
 | `--extra-mask` | 在默认 mask 之外再剔除的 rCRS 位置 |

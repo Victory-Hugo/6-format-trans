@@ -18,7 +18,7 @@ use crate::{
 };
 use anyhow::{anyhow, bail, Context, Result};
 use rayon::prelude::*;
-use std::path::Path;
+use std::{borrow::Cow, path::Path};
 
 const BUFFERS: BufferSizes = BufferSizes {
     batch: 32 << 20,
@@ -26,6 +26,30 @@ const BUFFERS: BufferSizes = BufferSizes {
 };
 
 const MT_LENGTH: usize = 16569;
+/// 内置 rCRS (NC_012920.1)，编译期去掉标题和换行，运行时直接借用，无需读文件或解析
+static RCRS: [u8; MT_LENGTH] = embedded_rcrs(include_bytes!("../../data/rcrs.fasta"));
+
+/// 序列长度不是 16569 时编译失败。
+const fn embedded_rcrs(fasta: &[u8]) -> [u8; MT_LENGTH] {
+    let mut seq = [0; MT_LENGTH];
+    let (mut i, mut n, mut header) = (0, 0, false);
+    while i < fasta.len() {
+        match fasta[i] {
+            b'>' => header = true,
+            b'\n' => header = false,
+            b'\r' => {}
+            base if !header => {
+                seq[n] = base.to_ascii_uppercase();
+                n += 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    assert!(n == MT_LENGTH);
+    seq
+}
+
 /// rCRS 3107 为占位 N
 const PLACEHOLDER_POSITION: u32 = 3107;
 /// 默认 mask：poly-C / AC-repeat 区
@@ -308,11 +332,13 @@ fn read_reference(path: &Path) -> Result<Vec<u8>> {
 }
 
 pub fn run(cli: &Cli, ui: &Ui) -> Result<()> {
-    let path = cli
-        .reference
-        .as_deref()
-        .context("--mode mtdna 需要 -r/--ref 指定 rCRS 参考序列")?;
-    let reference = read_reference(path)?;
+    let (reference, source) = match cli.reference.as_deref() {
+        Some(path) => (
+            Cow::Owned(read_reference(path)?),
+            path.display().to_string(),
+        ),
+        None => (Cow::Borrowed(&RCRS[..]), "built-in NC_012920.1".to_owned()),
+    };
     let mut masked = vec![false; MT_LENGTH + 1];
     for &p in DEFAULT_MASK_POSITIONS
         .iter()
@@ -326,9 +352,7 @@ pub fn run(cli: &Cli, ui: &Ui) -> Result<()> {
     }
     let mask_count = masked.iter().filter(|&&x| x).count();
     ui.info(format_args!(
-        "rCRS   {}  |  {} positions masked",
-        path.display(),
-        mask_count
+        "rCRS   {source}  |  {mask_count} positions masked"
     ));
     // 列号（0 起）
     let mut col_of_pos = vec![u32::MAX; MT_LENGTH + 1];
